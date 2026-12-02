@@ -13,6 +13,8 @@
     "scripts/torque-academy-session.behavior.ts",
     "src/lib/torque-academy-session.ts",
     "scripts/torque-academy-learning.behavior.ts",
-    "src/lib/torque-academy-learning.ts"
+    "src/lib/torque-academy-learning.ts",
+    "scripts/torque-academy-starter-cases.behavior.ts",
+    "src/lib/torque-academy-starter-cases.ts"
   ]
 }
