@@ -15,7 +15,13 @@ Repository inspection found:
 
 Torque Academy should use the existing NorAutoMatch membership boundary and Supabase RLS. Do not create a second identity system, a new workspace abstraction, or a duplicate conversation event pipeline.
 
-## 2. Proposed data objects
+## 2. Supabase environment verification note
+
+Read-only project discovery found a project named `NorAutoMatch` with ref `peyrnfeytjgsuxqxloxt`, but its status is `INACTIVE`. The repository's existing schema receipt instead names project ref `xiqfmaibhhtffrxibiov` as the project where the September 2026 schema was applied. That older ref did not appear in the currently linked Supabase account project listings.
+
+This is a configuration/provenance mismatch, not permission to revive, mutate, or create a project. Before any DDL work, the owner must confirm the intended active Supabase project and reconcile the repository's schema receipt with the live migration history. No database write was attempted.
+
+## 3. Proposed data objects
 
 | Table | Purpose | Mutability |
 |---|---|---|
@@ -26,7 +32,7 @@ Torque Academy should use the existing NorAutoMatch membership boundary and Supa
 
 Use UUID primary keys, `created_by`, `created_at`, `updated_at`, explicit schema/version fields, and JSONB payloads validated by the TypeScript Zod contracts. Keep indexed columns for review state, language, created time, source session IDs, and case/version identity; do not build a general-purpose vector database as part of R0.
 
-## 3. Authorization model
+## 4. Authorization model
 
 Use `public.app_memberships` as the role source of truth. Do not authorize from user-editable profile metadata or JWT user_metadata.
 
@@ -55,7 +61,7 @@ For evaluation runs:
 
 RLS UPDATE policies must include both USING and WITH CHECK. UPDATE also requires an applicable SELECT policy. No SECURITY DEFINER helper should be introduced merely to bypass RLS.
 
-## 4. Data lifecycle and trust boundaries
+## 5. Data lifecycle and trust boundaries
 
 1. Capture into `CAPTURED`; no retrieval eligibility.
 2. Redact unnecessary personal information and mark `REDACTION_REQUIRED` until reviewed.
@@ -69,7 +75,7 @@ RLS UPDATE policies must include both USING and WITH CHECK. UPDATE also requires
 
 Original audio/video should not be stored in the initial release. If later required, use private storage with explicit consent, retention, access, and deletion rules. Do not place source media in a public bucket.
 
-## 5. Implementation sequence
+## 6. Implementation sequence
 
 - [ ] Confirm the existing Supabase project and schema state before any database mutation.
 - [ ] Produce a Supabase migration using the repository's established migration workflow; do not hand-invent a migration filename.
@@ -79,7 +85,7 @@ Original audio/video should not be stored in the initial release. If later requi
 - [ ] Add integration tests for member denial, operator capture, creator-only draft edits, admin/founder approval, cross-user denial, and immutable evaluation runs.
 - [ ] Keep runtime lesson retrieval disabled until approval, RLS, and provenance tests pass.
 
-## 6. Explicit non-goals
+## 7. Explicit non-goals
 
 - No database mutation is authorized by this design document.
 - No service-role key in browser code.
