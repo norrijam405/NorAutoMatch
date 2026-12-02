@@ -132,10 +132,8 @@ function run() {
   assert.equal(unapproved.state, "BLOCKED");
   if (unapproved.state === "BLOCKED") assert.ok(unapproved.reasons.includes("LESSON_NOT_APPROVED"));
 
-  const noRetest = torqueAcademyLessonSchema.parse({ ...lesson, evaluationCaseIds: [] });
-  const blockedRetest = assessTorqueAcademyLesson(noRetest, [source]);
-  assert.equal(blockedRetest.state, "BLOCKED");
-  if (blockedRetest.state === "BLOCKED") assert.ok(blockedRetest.reasons.includes("NO_RETEST_CASE_LINKED"));
+  const noRetest = { ...lesson, evaluationCaseIds: [] };
+  assert.equal(torqueAcademyLessonSchema.safeParse(noRetest).success, false);
 
   process.stdout.write("Torque Academy lesson and retest contract synthetic behavior PASS\\n");
 }
