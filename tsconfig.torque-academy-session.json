@@ -11,6 +11,8 @@
   },
   "include": [
     "scripts/torque-academy-session.behavior.ts",
-    "src/lib/torque-academy-session.ts"
+    "src/lib/torque-academy-session.ts",
+    "scripts/torque-academy-learning.behavior.ts",
+    "src/lib/torque-academy-learning.ts"
   ]
 }
