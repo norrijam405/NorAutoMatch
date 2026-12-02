@@ -26,11 +26,18 @@ export const torqueAcademyLessonSchema = z.object({
     turnIds: z.array(z.string().min(1)).min(1).max(30),
     note: z.string().trim().min(1).max(1000),
   }).strict()).min(1).max(30),
-  evaluationCaseIds: z.array(z.string().min(1)).min(1).max(50),
+  evaluationCaseIds: z.array(z.string().min(1)).max(50),
   reviewerId: z.string().max(120).optional(),
   reviewedAt: z.string().datetime().optional(),
   createdAt: z.string().datetime(),
 }).strict().superRefine((lesson, ctx) => {
+  if (lesson.status === "APPROVED" && lesson.evaluationCaseIds.length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["evaluationCaseIds"],
+      message: "An approved lesson must link at least one repeatable evaluation case.",
+    });
+  }
   if (lesson.status === "APPROVED" && (!lesson.reviewerId || !lesson.reviewedAt)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
