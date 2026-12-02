@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": false,
+    "outDir": ".tmp-torque-academy-session"
+  },
+  "include": [
+    "scripts/torque-academy-session.behavior.ts",
+    "src/lib/torque-academy-session.ts"
+  ]
+}
