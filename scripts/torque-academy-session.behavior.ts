@@ -143,6 +143,14 @@ function run() {
   invalidSwitch.multilingual.languagesObserved = ["es-MX"];
   assert.equal(torqueAcademySessionSchema.safeParse(invalidSwitch).success, false);
 
+  const falseNoSwitch = structuredClone(session);
+  falseNoSwitch.multilingual.codeSwitchingObserved = false;
+  assert.equal(torqueAcademySessionSchema.safeParse(falseNoSwitch).success, false);
+
+  const inventedPrimaryLanguage = structuredClone(session);
+  inventedPrimaryLanguage.multilingual.primaryLanguage = "fr-FR";
+  assert.equal(torqueAcademySessionSchema.safeParse(inventedPrimaryLanguage).success, false);
+
   process.stdout.write("Torque Academy session contract synthetic behavior PASS\n");
 }
 
