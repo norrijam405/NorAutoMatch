@@ -215,11 +215,35 @@ export const torqueAcademySessionSchema = z.object({
     }
   }
 
-  if (session.multilingual.codeSwitchingObserved && session.multilingual.languagesObserved.length < 2) {
+  const rolePlayLanguages = new Set(
+    session.rolePlayTranscript.flatMap((turn) => turn.language ? [turn.language] : []),
+  );
+  const declaredLanguages = new Set(session.multilingual.languagesObserved);
+
+  if (rolePlayLanguages.size !== declaredLanguages.size ||
+      [...rolePlayLanguages].some((language) => !declaredLanguages.has(language))) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["multilingual", "languagesObserved"],
-      message: "Code-switching requires at least two recorded languages.",
+      message: "languagesObserved must exactly match language tags present in the role-play transcript.",
+    });
+  }
+
+  if (session.multilingual.primaryLanguage &&
+      !declaredLanguages.has(session.multilingual.primaryLanguage)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["multilingual", "primaryLanguage"],
+      message: "The primary language must be present in the role-play transcript.",
+    });
+  }
+
+  const actualCodeSwitching = rolePlayLanguages.size > 1;
+  if (session.multilingual.codeSwitchingObserved !== actualCodeSwitching) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["multilingual", "codeSwitchingObserved"],
+      message: "codeSwitchingObserved must reflect the distinct languages recorded in the role-play transcript.",
     });
   }
 });
