@@ -152,7 +152,7 @@ function run() {
   assert.equal(torqueAcademySessionSchema.safeParse(inventedPrimaryLanguage).success, false);
 
   const missingTurnLanguage = structuredClone(session);
-  delete missingTurnLanguage.rolePlayTranscript[1].language;
+  Reflect.deleteProperty(missingTurnLanguage.rolePlayTranscript[1], "language");
   assert.equal(torqueAcademySessionSchema.safeParse(missingTurnLanguage).success, false);
 
   const languageReviewMissing = structuredClone(session);
