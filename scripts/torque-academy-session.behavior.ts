@@ -151,6 +151,20 @@ function run() {
   inventedPrimaryLanguage.multilingual.primaryLanguage = "fr-FR";
   assert.equal(torqueAcademySessionSchema.safeParse(inventedPrimaryLanguage).success, false);
 
+  const missingTurnLanguage = structuredClone(session);
+  delete missingTurnLanguage.rolePlayTranscript[1].language;
+  assert.equal(torqueAcademySessionSchema.safeParse(missingTurnLanguage).success, false);
+
+  const languageReviewMissing = structuredClone(session);
+  languageReviewMissing.multilingual.languageQualityReviewed = false;
+  const languageReviewDecision = assessTorqueAcademyPromotion(
+    torqueAcademySessionSchema.parse(languageReviewMissing),
+  );
+  assert.equal(languageReviewDecision.state, "BLOCKED");
+  if (languageReviewDecision.state === "BLOCKED") {
+    assert.ok(languageReviewDecision.reasons.includes("LANGUAGE_QUALITY_NOT_REVIEWED"));
+  }
+
   process.stdout.write("Torque Academy session contract synthetic behavior PASS\n");
 }
 
