@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "node scripts/start-production.mjs",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:torque-academy-contract": "tsc -p tsconfig.torque-academy-session.json && node .tmp-torque-academy-session/scripts/torque-academy-session.behavior.js && node .tmp-torque-academy-session/scripts/torque-academy-learning.behavior.js && node .tmp-torque-academy-session/scripts/torque-academy-starter-cases.behavior.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
