@@ -15,11 +15,18 @@ Repository inspection found:
 
 Torque Academy should use the existing NorAutoMatch membership boundary and Supabase RLS. Do not create a second identity system, a new workspace abstraction, or a duplicate conversation event pipeline.
 
-## 2. Supabase environment verification note
+## 2. Supabase environment verification
 
-Read-only project discovery found a project named `NorAutoMatch` with ref `peyrnfeytjgsuxqxloxt`, but its status is `INACTIVE`. The repository's existing schema receipt instead names project ref `xiqfmaibhhtffrxibiov` as the project where the September 2026 schema was applied. That older ref did not appear in the currently linked Supabase account project listings.
+The intended project is now confirmed by the owner as the project named **NorAutoMatch**, ref `peyrnfeytjgsuxqxloxt`, under the connected Supabase account link `IgniSHit`. Its current status is **INACTIVE**.
 
-This is a configuration/provenance mismatch, not permission to revive, mutate, or create a project. Before any DDL work, the owner must confirm the intended active Supabase project and reconcile the repository's schema receipt with the live migration history. No database write was attempted.
+The repository's existing schema receipt instead names project ref `xiqfmaibhhtffrxibiov` as the project where the September 2026 schema was applied. That older ref does not appear in any currently linked Supabase account, and read-only access checks could not resolve it.
+
+This leaves two distinct tasks before database work:
+
+1. Review the Supabase dashboard's restore/pricing terms for `peyrnfeytjgsuxqxloxt`. The available project-creation cost estimator does not estimate restoration, so no reliable restore price has been established here.
+2. After the project is restored with explicit owner approval, inspect its migration history and schema read-only. Reconcile the older receipt ref before applying any DDL.
+
+No restore, project creation, database write, or migration has been attempted. Do not use the active IgniAqua project for NorAutoMatch.
 
 ## 3. Proposed data objects
 
@@ -77,7 +84,10 @@ Original audio/video should not be stored in the initial release. If later requi
 
 ## 6. Implementation sequence
 
-- [ ] Confirm the existing Supabase project and schema state before any database mutation.
+- [x] Confirm the intended project identity: `peyrnfeytjgsuxqxloxt` (currently inactive).
+- [ ] Review restore terms/cost and obtain explicit owner approval before restoration.
+- [ ] Restore the intended project only after approval; verify its status.
+- [ ] Inspect live migration history/schema and reconcile the old receipt ref.
 - [ ] Produce a Supabase migration using the repository's established migration workflow; do not hand-invent a migration filename.
 - [ ] Add RLS policies and grants for the role matrix above.
 - [ ] Run Supabase security advisors and inspect the resulting policies.
