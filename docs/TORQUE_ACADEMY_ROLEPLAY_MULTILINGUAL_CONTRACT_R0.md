@@ -18,7 +18,7 @@ The evaluator may be the same human in both roles. Store the role for every turn
 - Session ID, creation time, schema version, Torque/runtime version, prompt/playbook version, and source provenance.
 - Scenario brief, difficulty, intended simulated-customer profile, and target skills.
 - Ordered dialogue turns with speaker role: simulated_customer, torque, coach, or system_event.
-- Each turn's text, sequence, optional timestamp, language metadata, and source kind (typed, transcribed, imported).
+- Each turn's text, sequence, optional timestamp, language tag, and source kind (typed, transcribed, imported). Every role-play turn must carry a language tag; use an explicit undetermined tag when detection is uncertain rather than silently omitting metadata.
 - Optional original audio/video references only when collection is authorized and retention is configured. A transcript must not be assumed verbatim.
 - Customer-language preference, detected language per turn, and language-switch events.
 - Coach debrief as a separate ordered section, not blended into the customer role-play.
@@ -61,7 +61,7 @@ Multilingual capability is a first-class evaluation dimension, not a translation
 - Support natural code-switching within a conversation, including alternating Spanish and English.
 - Preserve the same discovery, accuracy, evidence, empathy, and non-pressure standards in every supported language.
 - Use locale tags such as en-US and es-MX where known; do not guess nationality or identity from language.
-- Evaluate naturalness, comprehension, automotive terminology, and regional phrasing separately. A translated answer is not automatically a good answer.
+- Evaluate naturalness, comprehension, automotive terminology, and regional phrasing separately. A translated answer is not automatically a good answer. A session cannot be promoted into training lessons until language quality has been explicitly reviewed.
 - If confidence is low, ask a brief clarification or offer to continue in the customer's preferred language.
 - Never claim full fluency in a language or dialect that has not passed evaluation.
 
@@ -119,7 +119,8 @@ Torque should discover the real need before recommending a vehicle; distinguish 
 - [ ] The coach debrief is separately recorded with ordered feedback and corrections.
 - [ ] The full role-play and debrief can be retrieved together without mixing speaker roles.
 - [ ] Verdict and criterion scores require evidence references or explicit NOT_ASSESSED.
-- [ ] English and Spanish sessions preserve original language and per-turn language metadata.
+- [ ] English and Spanish sessions preserve original language and a language tag on every role-play turn; uncertain detection is explicitly marked.
+- [ ] Language quality review is recorded before an approved session can be promoted into lesson extraction.
 - [ ] A mixed English/Spanish session records language switches without flattening original text.
 - [ ] Only redacted, reviewed, approved lessons can enter the runtime knowledge bank.
 - [ ] A lesson can be retested and its result tied to the exact Torque build/version.
