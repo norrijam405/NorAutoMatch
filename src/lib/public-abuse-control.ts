@@ -128,11 +128,25 @@ export async function evaluatePublicAbuse(input: {
 export class MemoryPublicAbuseCounterStore implements PublicAbuseCounterStore {
   private readonly buckets = new Map<string, { count: number; resetAt: Date }>();
 
+  // Opt-in capacity for local-only consumers. Existing lead intake behavior
+  // remains unchanged; never evict a live counter to make room for a new one.
+  constructor(private readonly maxBuckets = Number.POSITIVE_INFINITY) {
+    if (maxBuckets !== Number.POSITIVE_INFINITY && (!Number.isSafeInteger(maxBuckets) || maxBuckets < 1)) {
+      throw new Error("Invalid public abuse memory capacity.");
+    }
+  }
+
   async consume(input: PublicAbuseCounterInput): Promise<PublicAbuseCounterResult> {
     const key = `${input.bucketKey}:${input.subjectHash}`;
     const current = this.buckets.get(key);
 
     if (!current || current.resetAt.getTime() <= input.now.getTime()) {
+      if (!current && this.buckets.size >= this.maxBuckets) {
+        for (const [bucket, value] of this.buckets) {
+          if (value.resetAt.getTime() <= input.now.getTime()) this.buckets.delete(bucket);
+        }
+        if (this.buckets.size >= this.maxBuckets) throw new Error("Public abuse memory capacity reached.");
+      }
       const resetAt = new Date(input.now.getTime() + input.windowSeconds * 1000);
       this.buckets.set(key, { count: 1, resetAt });
       return { count: 1, resetAt };

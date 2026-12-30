@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isTorqueStandaloneDemo, canUseTorquePreviewVerifiedCatalog } from "@/lib/torque-standalone-demo";
 import { LIVE_INVENTORY_ACTIVATION_VALUE } from "@/lib/inventory-runtime";
 import { readJsonBodyWithByteLimit } from "@/lib/request-body-limit";
+import { admitTorqueSearch } from "@/lib/torque-search-abuse";
 import { answerTorqueInventory, type TorqueInventoryMode } from "@/lib/torque-inventory-assistant";
 import { buildGarageBattleStory } from "@/lib/garage-battle";
 import { namedComparison } from "@/lib/torque-conversation-comparison";
@@ -33,10 +34,11 @@ export const dynamic = "force-dynamic";
 
 const MAX_TORQUE_REQUEST_BYTES = 8 * 1024;
 
-function noStore(body: Record<string, unknown>, status = 200) {
+function noStore(body: Record<string, unknown>, status = 200, extraHeaders: Record<string, string> = {}) {
   return NextResponse.json(body, {
     status,
     headers: {
+      ...extraHeaders,
       "Cache-Control": "no-store, private",
       Pragma: "no-cache",
       "X-Content-Type-Options": "nosniff",
@@ -46,6 +48,10 @@ function noStore(body: Record<string, unknown>, status = 200) {
 
 
 export async function POST(request: Request) {
+  // Admission precedes body parsing, inventory, auth, and external research.
+  const admission = await admitTorqueSearch(request);
+  if (!admission.allowed) return noStore(admission.body, admission.status, admission.headers);
+
   const bodyRead = await readJsonBodyWithByteLimit(request, MAX_TORQUE_REQUEST_BYTES);
   if (!bodyRead.ok) {
     return noStore(

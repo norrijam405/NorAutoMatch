@@ -8,6 +8,8 @@
     "start": "node scripts/start-production.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:torque-search-abuse": "tsc -p tsconfig.torque-search-abuse.json && node .tmp-torque-search-abuse/scripts/torque-search-abuse.behavior.js && node .tmp-torque-search-abuse/scripts/public-abuse-control.behavior.js",
+    "test:torque-search-abuse-postgres": "tsc -p tsconfig.torque-search-abuse.json && node .tmp-torque-search-abuse/scripts/torque-search-abuse-postgres.integration.js",
     "test:torque-academy-contract": "tsc -p tsconfig.torque-academy-session.json && node .tmp-torque-academy-session/scripts/torque-academy-session.behavior.js && node .tmp-torque-academy-session/scripts/torque-academy-learning.behavior.js && node .tmp-torque-academy-session/scripts/torque-academy-starter-cases.behavior.js"
   },
   "dependencies": {

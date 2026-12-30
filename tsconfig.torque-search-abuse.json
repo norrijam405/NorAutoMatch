@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "incremental": false,
+    "outDir": ".tmp-torque-search-abuse"
+  },
+  "include": [
+    "scripts/torque-search-abuse.behavior.ts",
+    "scripts/public-abuse-control.behavior.ts",
+    "scripts/torque-search-abuse-postgres.integration.ts"
+  ]
+}

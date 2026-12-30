@@ -213,12 +213,19 @@ export class PostgresCrmPersistenceAdapter implements CrmPersistenceAdapter {
   }
 }
 
-export function createPostgresCrmPool(connectionString: string) {
+export function createPostgresCrmPool(
+  connectionString: string,
+  timeouts?: { statementTimeoutMs: number; queryTimeoutMs: number },
+) {
   if (!connectionString.trim()) throw new Error("Postgres CRM connection string is required.");
   return new Pool({
     connectionString,
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
+    ...(timeouts ? {
+      statement_timeout: timeouts.statementTimeoutMs,
+      query_timeout: timeouts.queryTimeoutMs,
+    } : {}),
   });
 }
