@@ -36,3 +36,5 @@ next-env.d.ts
 /.tmp-torque-inference-eval/
 
 /.tmp-torque-conversation-window/
+
+/.tmp-torque-sales-guidance/

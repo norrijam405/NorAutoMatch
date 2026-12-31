@@ -14,6 +14,7 @@ import { answerTorqueInventory, type TorqueInventoryMode } from "@/lib/torque-in
 import { buildGarageBattleStory } from "@/lib/garage-battle";
 import { namedComparison } from "@/lib/torque-conversation-comparison";
 import { combinedCustomerSpec, customerSpecSummary } from "@/lib/torque-conversation-state";
+import { resolveTorqueSalesGuidance, salesContextAfterStop } from "@/lib/torque-sales-guidance";
 import { scopedTorqueFollowup } from "@/lib/torque-followup-answer";
 import { planTorqueNextAction } from "@/lib/torque-conversation-action-plan";
 import { vehicleEvidenceForMatch } from "@/lib/torque-vehicle-evidence";
@@ -74,10 +75,11 @@ export async function POST(request: Request) {
     return noStore({ message: "Tell Torque what you're looking for in 1,200 characters or fewer." }, 400);
   }
 
-  const requestRecentMessages = readRecentCustomerMessages(
+  const suppliedRecentMessages = readRecentCustomerMessages(
     typeof bodyRead.value === "object" && bodyRead.value !== null && "recentMessages" in bodyRead.value
       ? bodyRead.value.recentMessages : []
   );
+  const { history: requestRecentMessages, paused } = salesContextAfterStop(suppliedRecentMessages);
   // Requested language is not evidence of a localized answer: fallback remains English.
   const languageMetadata = { ...detectTorqueLanguageMetadata(message, requestRecentMessages), responseLanguage: "en-US" };
   const torqueRuntime = buildTorqueRuntimeStatusSummary();
@@ -91,6 +93,27 @@ export async function POST(request: Request) {
   const dealership = resolveDealershipScope(requestedDealership);
   if (!dealership) {
     return noStore({ message: "Select a recognized dealership before asking Torque to search its inventory.", truthState: "UNKNOWN_DEALERSHIP" }, 400);
+  }
+  const suppliedBattle = typeof bodyRead.value === "object" && bodyRead.value !== null && "battle" in bodyRead.value
+    ? bodyRead.value.battle : null;
+  const guidance = resolveTorqueSalesGuidance({ message, paused, hasBattle: suppliedBattle != null });
+  if (guidance) {
+    // A refusal ends the current sales search even during Garage Battle.
+    // No catalog, research, CRM, or auth call is necessary for general guidance.
+    return noStore({
+      protocol: "NORAUTO_TORQUE_SEARCH_V1",
+      truthState: "GENERAL_SALES_GUIDANCE_ONLY",
+      dealershipId: dealership.id,
+      dealershipLabel: dealership.label,
+      answer: guidance.answer,
+      matches: [],
+      canCreateSourcingRequest: false,
+      handoff: { required: false },
+      salesGuidance: { kind: guidance.kind, basis: "DETERMINISTIC_GENERAL_GUIDANCE" },
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
+    }, 200);
   }
   if (!dealerInventorySearchAvailable(dealership)) {
     return noStore({
@@ -239,8 +262,6 @@ export async function POST(request: Request) {
 
   // Garage Battle uses the same Torque endpoint but never lets natural-language search
   // silently substitute a vehicle. Both VINs must resolve in verified dealer records.
-  const suppliedBattle = typeof bodyRead.value === "object" && bodyRead.value !== null && "battle" in bodyRead.value
-    ? bodyRead.value.battle : null;
   const namedPair = suppliedBattle == null && mode !== "representative-demo"
     ? namedComparison(message, vehicles) : null;
   const rawBattle = suppliedBattle ?? (namedPair ? { vins: namedPair.vehicles.map(v => v.id), priority: "all" } : null);

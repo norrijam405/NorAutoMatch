@@ -6,6 +6,7 @@ import { Bot, ChevronDown, ExternalLink, Loader2, Send, Sparkles, X } from "luci
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { LeadModal } from "@/components/matcher/lead-modal";
 import { chooseTorqueBattlePair } from "@/lib/torque-battle-candidates";
+import { explicitlyStopsSales, salesContextAfterStop } from "@/lib/torque-sales-guidance";
 import { buildTorqueConversationRequest, MAX_TORQUE_MESSAGE_CHARS } from "@/lib/torque-conversation-window";
 import { buildPortableTorqueBrief } from "@/lib/torque-shopping-brief";
 
@@ -30,6 +31,7 @@ type TorqueResponse = {
   needsMoreDetail?: boolean;
   matches?: Match[];
   exactCount?: number;
+  salesGuidance?: { kind: string; basis: string };
   handoff?: { required?: boolean; reason?: string; summary?: string };
   matchDna?: { signalCount: number; label: string } | null;
   battle?: { vins: string[]; priority: string; signals?: unknown[]; evidenceGaps?: string[]; basis?: "named-catalog-examples" | "exact-vins" };
@@ -159,11 +161,21 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
     event.preventDefault();
     const message = input.trim();
     if (!message || busy) return;
+    const lastStop = turns.findLastIndex(turn => turn.role === "user" && explicitlyStopsSales(turn.text));
+    const recentHistory = turns.slice(Math.max(0, lastStop)).filter(turn => turn.role === "user").map(turn => turn.text);
+    // Keep the refusal visible to the stateless server even if many courtesy
+    // or educational messages follow it. Resume only on a new shopping request.
+    const context = salesContextAfterStop(recentHistory);
+    const history = lastStop >= 0
+      ? (context.paused ? recentHistory.slice(0, 1) : context.history)
+      : recentHistory;
     const envelope = { message, dealershipId, ...(allowVerifiedPreview ? { catalogScope } : {}) };
     const request = battleContext
       ? { body: JSON.stringify({ ...envelope, battle: battleContext }), historyLimited: false }
-      : buildTorqueConversationRequest(envelope, turns.filter(turn => turn.role === "user").map(turn => turn.text));
+      : buildTorqueConversationRequest(envelope, history);
 
+    const stopRequested = explicitlyStopsSales(message);
+    if (stopRequested) setBattleContext(null);
     setTurns((current) => [...current, { role: "user", text: message, historyLimited: request.historyLimited }]);
     setInput("");
     setBusy(true);
@@ -175,20 +187,25 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
         body: request.body,
       });
       const body = (await response.json().catch(() => ({}))) as TorqueResponse;
-      if (body.battle?.vins?.length === 2 && typeof body.battle.priority === "string") {
+      if (stopRequested || body.salesGuidance?.kind === "STOPPED" || body.salesGuidance?.kind === "PAUSED") {
+        setBattleContext(null);
+      } else if (body.battle?.vins?.length === 2 && typeof body.battle.priority === "string") {
         setBattleContext({ vins: body.battle.vins, priority: body.battle.priority });
       }
-      const text =
-        body.answer ||
+      const text = stopRequested && body.salesGuidance?.kind !== "STOPPED"
+        ? "I've paused recommendations in this chat. The server did not confirm the request; no change to outside contact preferences is verified."
+        : body.answer ||
         body.message ||
         "I couldn't verify that cleanly yet. I’d rather stop than make something up.";
-      setTurns((current) => [...current, { role: "torque", text, response: body }]);
+      setTurns((current) => [...current, { role: "torque", text, response: stopRequested && body.salesGuidance?.kind !== "STOPPED" ? undefined : body }]);
     } catch {
       setTurns((current) => [
         ...current,
         {
           role: "torque",
-          text: "The inventory connection didn't answer cleanly. I’m not going to guess — try again or use the direct sourcing path.",
+          text: stopRequested
+            ? "I've paused recommendations in this chat. The server did not confirm the request; no change to outside contact preferences is verified."
+            : "The inventory connection didn't answer cleanly. I’m not going to guess — try again or use the direct sourcing path.",
         },
       ]);
     } finally {
@@ -198,7 +215,8 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
 
   // Reflect only the last search response from this local session. No inferred
   // personal profile, persistence or unverified customer requirement claims.
-  const latestSearchTurn = [...turns].reverse().find(
+  const lastStop = turns.findLastIndex(turn => turn.role === "user" && explicitlyStopsSales(turn.text));
+  const latestSearchTurn = turns.slice(lastStop + 1).reverse().find(
     (turn) => turn.role === "torque" && Array.isArray(turn.response?.customerRequirements),
   );
   const currentRequirements = latestSearchTurn?.response?.customerRequirements ?? [];
@@ -326,7 +344,9 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
             </details>
           )}
           <div ref={messagesScrollRef} role="log" aria-label="Torque conversation" aria-live="polite" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain bg-[#0a1119] px-3 py-5 sm:px-6 sm:py-6">
-            {turns.map((turn, index) => (
+            {turns.map((originalTurn, index) => {
+              const turn = index < lastStop ? { ...originalTurn, response: undefined } : originalTurn;
+              return (
               <div key={index} className={turn.role === "user" ? "ml-10 sm:ml-20" : "mr-3 sm:mr-10"}>
                 <div className={turn.role === "user"
                   ? "whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#263645] px-4 py-3 text-[15px] leading-7 text-white"
@@ -572,10 +592,11 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
             {busy && (
               <div className="mr-4 inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-white/10 bg-white/[.03] px-4 py-3 text-xs text-slate-400">
-                <Loader2 size={14} className="animate-spin" /> Torque is checking the inventory…
+                <Loader2 size={14} className="animate-spin" /> Torque is working on your question…
               </div>
             )}
           </div>
