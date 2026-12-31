@@ -9,6 +9,7 @@ import { isTorqueStandaloneDemo, canUseTorquePreviewVerifiedCatalog } from "@/li
 import { LIVE_INVENTORY_ACTIVATION_VALUE } from "@/lib/inventory-runtime";
 import { readJsonBodyWithByteLimit } from "@/lib/request-body-limit";
 import { admitTorqueSearch } from "@/lib/torque-search-abuse";
+import { buildTorqueEvidenceBoundary, buildTorqueRuntimeStatusSummary, detectTorqueLanguageMetadata } from "@/lib/torque-inference-adapter";
 import { answerTorqueInventory, type TorqueInventoryMode } from "@/lib/torque-inventory-assistant";
 import { buildGarageBattleStory } from "@/lib/garage-battle";
 import { namedComparison } from "@/lib/torque-conversation-comparison";
@@ -72,6 +73,15 @@ export async function POST(request: Request) {
     return noStore({ message: "Tell Torque what you're looking for in 1,200 characters or fewer." }, 400);
   }
 
+  const requestRecentMessages = readRecentCustomerMessages(
+    typeof bodyRead.value === "object" && bodyRead.value !== null && "recentMessages" in bodyRead.value
+      ? bodyRead.value.recentMessages : []
+  );
+  // Requested language is not evidence of a localized answer: fallback remains English.
+  const languageMetadata = { ...detectTorqueLanguageMetadata(message, requestRecentMessages), responseLanguage: "en-US" };
+  const torqueRuntime = buildTorqueRuntimeStatusSummary();
+  const noMatchEvidenceBoundary = buildTorqueEvidenceBoundary({ dealershipMatchCount: 0, externalResearchCount: 0 });
+
   const requestedDealership =
     typeof bodyRead.value === "object" && bodyRead.value !== null &&
     "dealershipId" in bodyRead.value
@@ -90,6 +100,9 @@ export async function POST(request: Request) {
       message: "The Irving Hyundai dealership has not been confirmed or connected to a verified inventory source. I cannot search its stock or claim whether it has a vehicle. A salesperson can review your request manually after the dealership is confirmed.",
       matches: [],
       canCreateSourcingRequest: false,
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
     }, 200);
   }
 
@@ -102,6 +115,9 @@ export async function POST(request: Request) {
       protocol: "NORAUTO_TORQUE_MODEL_COMPARISON_V1",
       truthState: "EXTERNAL_MODEL_RESEARCH_ONLY",
       mode: "model-research",
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: buildTorqueEvidenceBoundary({ dealershipMatchCount: 0, externalResearchCount: researchEvidence.length }),
       researchEvidence, matches: [],
       answer: "These are official EPA model-configuration estimates for comparison across makes. They are NOT proof of any specific dealer VIN, equipment, pricing or availability. Confirm matching powertrains before comparing fuel economy.",
     });
@@ -117,6 +133,9 @@ export async function POST(request: Request) {
       protocol: "NORAUTO_TORQUE_MODEL_RESEARCH_V1",
       truthState: "EXTERNAL_MODEL_RESEARCH_ONLY",
       mode: "model-research",
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: buildTorqueEvidenceBoundary({ dealershipMatchCount: 0, externalResearchCount: 1 }),
       researchEvidence: [epa], matches: [], needsMoreDetail: false,
       answer: epa.status === "MODEL_VARIANTS"
         ? "I located EPA fuel-economy configurations for that model. The options below are model research, not Orr inventory or proof that a listed VIN has the same engine, drivetrain, or MPG."
@@ -174,6 +193,9 @@ export async function POST(request: Request) {
       linkedListing: { vin: customerLink.vin, url: customerLink.url, pageStatus, catalogMatched: false },
       customerRequirements: customerSpecSummary(spec),
       salesSpec: spec,
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
     });
   }
 
@@ -236,14 +258,14 @@ export async function POST(request: Request) {
     if (mode === "representative-demo") {
       return noStore({ truthState: "VERIFIED_SOURCE_REQUIRED", mode,
         answer: "I can't compare those saved VINs against demonstration inventory. Please retry when a verified dealer catalog is available.",
-        matches: [] }, 200);
+        matches: [], languageMetadata, torqueRuntime, evidenceBoundary: noMatchEvidenceBoundary }, 200);
     }
     const a = vehicles.find(v => v.id.toUpperCase() === String(ids[0]).toUpperCase());
     const bVehicle = vehicles.find(v => v.id.toUpperCase() === String(ids[1]).toUpperCase());
     if (!a || !bVehicle) {
       return noStore({ truthState: "SAVED_VIN_NOT_IN_VERIFIED_CATALOG", mode,
         answer: "One or both saved VINs are not in the currently verified dealer catalog. I won't substitute another vehicle.",
-        matches: [] }, 200);
+        matches: [], languageMetadata, torqueRuntime, evidenceBoundary: noMatchEvidenceBoundary }, 200);
     }
     const story = buildGarageBattleStory(a, bVehicle);
     const signals = priority === "all" ? story.signals : story.signals.filter(s => (BATTLE_PRIORITIES[priority] as readonly string[]).includes(s.id));
@@ -270,6 +292,9 @@ export async function POST(request: Request) {
         : `I can't establish a source-backed difference for ${priorityLabel[priority]} between those two exact VINs. Ask about another factor or review the evidence gaps in Garage Battle.`,
       battle: { vins: ids, priority, signals, evidenceGaps: story.evidenceGaps, basis: isNamedPair ? "named-catalog-examples" : "exact-vins" },
       matches: [], needsMoreDetail: false,
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: buildTorqueEvidenceBoundary({ dealershipMatchCount: ids.length, externalResearchCount: 0 }),
     });
   }
 
@@ -281,6 +306,9 @@ export async function POST(request: Request) {
       answer: mode === "representative-demo"
         ? "I can discuss what matters in a comparison, but I cannot verify two dealer vehicles from demonstration inventory. Tell me the two models and your priorities; a salesperson can confirm actual listings."
         : "I can compare models directly, without you saving cars first. I couldn't verify both named models in this dealer catalog. Which two exact models or model years do you mean? I won't silently compare an unrelated vehicle.",
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
     });
   }
 
@@ -308,6 +336,9 @@ export async function POST(request: Request) {
       needsMoreDetail: true,
       answer: "You mentioned both Hyundai and Nissan. Are you comparing the two brands, or searching for a specific make? I won't assume one and give you the wrong inventory.",
       matches: [],
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
     });
   }
   const hasSearchSignal = Boolean(
@@ -352,6 +383,9 @@ export async function POST(request: Request) {
           : "Which vehicle type are you considering, and what is your top non-negotiable requirement? You can describe it in plain language; I won't quietly drop what matters.",
       spec,
       matches: [],
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
     });
   }
 
@@ -363,6 +397,9 @@ export async function POST(request: Request) {
       mode, needsMoreDetail: true, matches: [],
       answer: nextQuestion,
       customerRequirements: customerSpecSummary(spec),
+      languageMetadata,
+      torqueRuntime,
+      evidenceBoundary: noMatchEvidenceBoundary,
     });
   }
 
@@ -456,10 +493,18 @@ export async function POST(request: Request) {
   // The retained constraints appear in the optional Shopping brief UI.
   // Don't repeat the whole search back as a robotic appendix.
 
+  const evidenceBoundary = buildTorqueEvidenceBoundary({
+    dealershipMatchCount: mode === "representative-demo" ? 0 : result.matches.length,
+    externalResearchCount: researchEvidence.length,
+  });
+
   return noStore({
     protocol: "NORAUTO_TORQUE_SEARCH_V1",
     truthState: mode === "representative-demo" ? "REPRESENTATIVE_ONLY" : "VERIFIED_CURRENT_SCOPE",
     needsMoreDetail: false,
+    languageMetadata,
+    torqueRuntime,
+    evidenceBoundary,
     ...result,
     salesSpec: spec,
     customerRequirements,

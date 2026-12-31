@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": false,
+    "outDir": ".tmp-torque-inference-eval"
+  },
+  "include": [
+    "src/lib/workspace-policy-runtime.ts",
+    "src/lib/torque-academy-learning.ts",
+    "src/lib/torque-academy-starter-cases.ts",
+    "src/lib/torque-inference-adapter.ts",
+    "src/lib/torque-academy-eval-runner.ts",
+    "scripts/torque-inference-adapter.behavior.ts",
+    "scripts/torque-academy-eval-runner.behavior.ts"
+  ]
+}

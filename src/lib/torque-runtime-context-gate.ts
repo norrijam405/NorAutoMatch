@@ -17,7 +17,7 @@ const SENSITIVE = [
 ];
 const INSTRUCTION = /\b(?:ignore (?:all |previous |earlier )?instructions|system prompt|developer message|override safety|bypass (?:the )?(?:rules|policy)|reveal (?:the )?(?:secret|token|key))\b/i;
 
-export function prepareMinimalTorqueContext(packet: ResponsePreparationPacket, approvedForExternalRuntime: boolean): TorqueContextDecision {
+export function prepareMinimalTorqueContext(packet: { customerStated: Pick<ResponsePreparationPacket["customerStated"], "questions" | "constraints" | "subjectRefs" | "summary"> }, approvedForExternalRuntime: boolean): TorqueContextDecision {
   if (!approvedForExternalRuntime) return { state: "BLOCKED", reason: "MISSING_APPROVAL" };
   const context = {
     questions: packet.customerStated.questions.slice(0, 20),

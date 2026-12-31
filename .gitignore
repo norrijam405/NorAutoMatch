@@ -32,3 +32,5 @@ next-env.d.ts
 
 # Torque public abuse verification output
 /.tmp-torque-search-abuse/
+
+/.tmp-torque-inference-eval/
