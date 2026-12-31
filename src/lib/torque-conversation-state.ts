@@ -1,15 +1,10 @@
 import { parseTorqueSalesInventorySpec, type TorqueSalesInventorySpec } from "./torque-sales-inventory-spec";
 
-/** Client sends only short, in-session customer messages; server reconstructs facts.
- * Every retained requirement is from the customer's own words, not MatchDNA.
- */
-export function readRecentCustomerMessages(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.slice(-10).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 400);
-}
+import { MAX_TORQUE_HISTORY_TURNS } from "./torque-conversation-window";
+export { readRecentCustomerMessages } from "./torque-conversation-window";
 
 export function combinedCustomerSpec(history: string[], latest: string): TorqueSalesInventorySpec {
-  const turns = [...history.slice(-10), latest];
+  const turns = [...history.slice(-MAX_TORQUE_HISTORY_TURNS), latest];
   const result = parseTorqueSalesInventorySpec("");
   const scalarFields = [
     "vin", "stockNumber", "make", "model", "modelYear", "trim", "bodyType",
@@ -38,7 +33,7 @@ export function combinedCustomerSpec(history: string[], latest: string): TorqueS
     if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want)\s+(?:a\s+)?(?:fully?\s+electric|electric|ev)\b/i.test(turn)) {
       withdrawn.push("fuelType");
     }
-    if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want)\s+(?:a\s+)?(?:seven|7)[- ]?(?:seater|seat|passenger)\b/i.test(turn)) {
+    if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want)\s+(?:a\s+)?(?:seven|\d{1,2})[- ]?(?:seater|seats?|passengers?)\b/i.test(turn)) {
       withdrawn.push("seatingCapacity");
     }
     for (const field of withdrawn) delete result[field];

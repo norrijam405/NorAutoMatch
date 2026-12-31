@@ -147,10 +147,10 @@ export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInven
   // "less than 40,000 miles" as "$40,000". Prefer an explicitly priced
   // ceiling, otherwise accept only numbers with no mileage unit.
   const priceCeilings = [...text.matchAll(
-    /(?:under|below|max(?:imum)?|up to|less than|no more than|not more than)\s*(\$?\s*(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*(k|thousand)?/gi,
+    /(?:under|below|max(?:imum)?(?:\s+is)?|up to|less than|no more than|not more than)\s*(\$?\s*(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*(k|thousand)?/gi,
   )].map(match => {
     const after = text.slice((match.index ?? 0) + match[0].length);
-    if (/^\s*(?:miles?|mi\b|kilomet(?:er|re)s?|km\b)/i.test(after)) return null;
+    if (/^\s*(?:miles?|mi\b|kilomet(?:er|re)s?|km\b|(?:\/|per\s+|a\s+|each\s+)?(?:month\b|mo\b|monthly\b))/i.test(after)) return null;
     const priceRaw = match[1].trim();
     const value = Number(priceRaw.replace(/[$,\s]/g, ""));
     if (!Number.isFinite(value) || value <= 0) return null;
@@ -232,7 +232,8 @@ export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInven
 
   // Seat capacity is a hard requirement; do not infer it from model names.
   const seating = text.match(/\b(?:seat(?:s|ing)?\s*(?:for|of)?|family\s+of|fit(?:s|ting)?\s+(?:a\s+)?(?:family\s+of)?|room\s+for)\s*(\d{1,2})\b/i);
-  if (seating) spec.seatingCapacity = must(Number(seating[1]));
+  const explicitSeatCount = seating ?? text.match(/\b(?:with|need|want|require)\s+(\d{1,2})\s+seats?\b/i);
+  if (explicitSeatCount) spec.seatingCapacity = must(Number(explicitSeatCount[1]));
 
   for (const [pattern, feature] of FEATURE_PATTERNS) {
     if (pattern.test(text) && feature !== "leather seating") spec.features.push(must(feature));

@@ -6,6 +6,7 @@ import { Bot, ChevronDown, ExternalLink, Loader2, Send, Sparkles, X } from "luci
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { LeadModal } from "@/components/matcher/lead-modal";
 import { chooseTorqueBattlePair } from "@/lib/torque-battle-candidates";
+import { buildTorqueConversationRequest, MAX_TORQUE_MESSAGE_CHARS } from "@/lib/torque-conversation-window";
 import { buildPortableTorqueBrief } from "@/lib/torque-shopping-brief";
 
 type Match = {
@@ -83,6 +84,7 @@ type Turn = {
   role: "user" | "torque";
   text: string;
   response?: TorqueResponse;
+  historyLimited?: boolean;
 };
 
 export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifiedPreview = false }: {
@@ -157,9 +159,12 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
     event.preventDefault();
     const message = input.trim();
     if (!message || busy) return;
-    const recentMessages = battleContext ? [] : turns.filter(turn => turn.role === "user").map(turn => turn.text).filter(text => text.length <= 400).slice(-10);
+    const envelope = { message, dealershipId, ...(allowVerifiedPreview ? { catalogScope } : {}) };
+    const request = battleContext
+      ? { body: JSON.stringify({ ...envelope, battle: battleContext }), historyLimited: false }
+      : buildTorqueConversationRequest(envelope, turns.filter(turn => turn.role === "user").map(turn => turn.text));
 
-    setTurns((current) => [...current, { role: "user", text: message }]);
+    setTurns((current) => [...current, { role: "user", text: message, historyLimited: request.historyLimited }]);
     setInput("");
     setBusy(true);
 
@@ -167,7 +172,7 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
       const response = await fetch("/api/torque/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, dealershipId, ...(allowVerifiedPreview ? { catalogScope } : {}), ...(battleContext ? { battle: battleContext } : { recentMessages }) }),
+        body: request.body,
       });
       const body = (await response.json().catch(() => ({}))) as TorqueResponse;
       if (body.battle?.vins?.length === 2 && typeof body.battle.priority === "string") {
@@ -328,6 +333,12 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
                   : "whitespace-pre-wrap rounded-2xl rounded-bl-md border border-white/[.06] bg-[#131e29] px-4 py-3 text-[15px] leading-7 text-slate-100"}>
                   {turn.text}
                 </div>
+
+                {turn.role === "user" && turn.historyLimited && (
+                  <p className="mt-2 px-1 text-xs leading-5 text-amber-200">
+                    Some older messages are outside this search’s context window. Restate any essential requirements that are missing.
+                  </p>
+                )}
 
                 {turn.role === "torque" && turn.response?.mode && (
                   <p className="mt-2 px-1 text-[11px] leading-5 text-slate-400">
@@ -597,7 +608,7 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
                   }
                 }}
                 rows={2}
-                maxLength={1200}
+                maxLength={MAX_TORQUE_MESSAGE_CHARS}
                 placeholder="Ask a follow-up, change your budget, or tell me more…"
                 className="min-h-[56px] max-h-36 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-base text-white outline-none placeholder:text-slate-400"
               />

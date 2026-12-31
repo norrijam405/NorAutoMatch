@@ -34,3 +34,5 @@ next-env.d.ts
 /.tmp-torque-search-abuse/
 
 /.tmp-torque-inference-eval/
+
+/.tmp-torque-conversation-window/

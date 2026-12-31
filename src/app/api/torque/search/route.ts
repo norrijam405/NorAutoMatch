@@ -13,7 +13,7 @@ import { buildTorqueEvidenceBoundary, buildTorqueRuntimeStatusSummary, detectTor
 import { answerTorqueInventory, type TorqueInventoryMode } from "@/lib/torque-inventory-assistant";
 import { buildGarageBattleStory } from "@/lib/garage-battle";
 import { namedComparison } from "@/lib/torque-conversation-comparison";
-import { combinedCustomerSpec, readRecentCustomerMessages, customerSpecSummary } from "@/lib/torque-conversation-state";
+import { combinedCustomerSpec, customerSpecSummary } from "@/lib/torque-conversation-state";
 import { scopedTorqueFollowup } from "@/lib/torque-followup-answer";
 import { planTorqueNextAction } from "@/lib/torque-conversation-action-plan";
 import { vehicleEvidenceForMatch } from "@/lib/torque-vehicle-evidence";
@@ -30,10 +30,11 @@ import { conversationalRequestedSuvSize, filterSuvSizeModelCandidates } from "@/
 import { BATTLE_PRIORITIES, isBattlePriority, resolveBattlePriority, battleFollowupType } from "@/lib/torque-battle-followup";
 import { dealerInventorySearchAvailable, resolveDealershipScope } from "@/lib/dealership-scope";
 
+import { MAX_TORQUE_REQUEST_BYTES, MAX_TORQUE_MESSAGE_CHARS, readRecentCustomerMessages } from "@/lib/torque-conversation-window";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_TORQUE_REQUEST_BYTES = 8 * 1024;
 
 function noStore(body: Record<string, unknown>, status = 200, extraHeaders: Record<string, string> = {}) {
   return NextResponse.json(body, {
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
       ? bodyRead.value.message.trim()
       : "";
 
-  if (!message || message.length > 1200) {
+  if (!message || message.length > MAX_TORQUE_MESSAGE_CHARS) {
     return noStore({ message: "Tell Torque what you're looking for in 1,200 characters or fewer." }, 400);
   }
 
@@ -172,10 +173,7 @@ export async function POST(request: Request) {
   // This path is preview-only, read-only, and cannot certify current stock.
   const customerLink = previewVerified ? explicitOrrListing(message) : null;
   if (customerLink) {
-    const recentMessages = readRecentCustomerMessages(
-      typeof bodyRead.value === "object" && bodyRead.value !== null && "recentMessages" in bodyRead.value
-        ? bodyRead.value.recentMessages : [],
-    );
+    const recentMessages = requestRecentMessages;
     const spec = combinedCustomerSpec(recentMessages, message);
     const pageStatus = await checkExplicitOrrListing(customerLink.url, customerLink.vin);
     const checked = pageStatus === "PAGE_VERIFIED";
@@ -312,10 +310,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const recentMessages = readRecentCustomerMessages(
-    typeof bodyRead.value === "object" && bodyRead.value !== null && "recentMessages" in bodyRead.value
-      ? bodyRead.value.recentMessages : []
-  );
+  const recentMessages = requestRecentMessages;
   const spec = combinedCustomerSpec(recentMessages, message);
   // The customer can refine size later without losing a prior explicit size
   // or accidentally carrying it into a new/compact-SUV search.

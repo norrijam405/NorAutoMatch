@@ -41,5 +41,5 @@ assert.equal(context.make?.value, "Nissan");
 assert.equal(context.bodyType?.value, "SUV");
 assert.equal(context.drivetrain?.value, "AWD");
 assert.equal(context.interiorMaterial?.value, "Leather");
-assert.equal(readRecentCustomerMessages(["x".repeat(401), "okay"]).length, 1);
+assert.equal(readRecentCustomerMessages(["x".repeat(1201), "okay"]).length, 1);
 console.log("PASS_TORQUE_THREE_IMPROVEMENT_BATCH");
