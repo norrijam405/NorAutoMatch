@@ -15,6 +15,7 @@ import { buildGarageBattleStory } from "@/lib/garage-battle";
 import { namedComparison } from "@/lib/torque-conversation-comparison";
 import { combinedCustomerSpec, customerSpecSummary } from "@/lib/torque-conversation-state";
 import { resolveTorqueSalesGuidance, salesContextAfterStop } from "@/lib/torque-sales-guidance";
+import { proposeTorqueSalesJourney } from "@/lib/torque-sales-journey";
 import { scopedTorqueFollowup } from "@/lib/torque-followup-answer";
 import { planTorqueNextAction } from "@/lib/torque-conversation-action-plan";
 import { vehicleEvidenceForMatch } from "@/lib/torque-vehicle-evidence";
@@ -96,7 +97,11 @@ export async function POST(request: Request) {
   }
   const suppliedBattle = typeof bodyRead.value === "object" && bodyRead.value !== null && "battle" in bodyRead.value
     ? bodyRead.value.battle : null;
-  const guidance = resolveTorqueSalesGuidance({ message, paused, hasBattle: suppliedBattle != null });
+  const existingGuidance = resolveTorqueSalesGuidance({ message, paused, hasBattle: suppliedBattle != null });
+  const journey = existingGuidance ? null : proposeTorqueSalesJourney({
+    message, recentMessages: requestRecentMessages, paused, hasBattle: suppliedBattle != null,
+  });
+  const guidance = existingGuidance ?? journey;
   if (guidance) {
     // A refusal ends the current sales search even during Garage Battle.
     // No catalog, research, CRM, or auth call is necessary for general guidance.
@@ -110,6 +115,7 @@ export async function POST(request: Request) {
       canCreateSourcingRequest: false,
       handoff: { required: false },
       salesGuidance: { kind: guidance.kind, basis: "DETERMINISTIC_GENERAL_GUIDANCE" },
+      ...(journey ? { salesJourney: journey.journey } : {}),
       languageMetadata,
       torqueRuntime,
       evidenceBoundary: noMatchEvidenceBoundary,

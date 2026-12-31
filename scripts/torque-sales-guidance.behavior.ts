@@ -96,3 +96,41 @@ assert.match(reply(human)!.answer, /stop the automated sales questions[\s\S]*can
 assert.deepEqual(salesContextAfterStop(["Find me a truck", human, "Thanks"]), { history: [], paused: true });
 assert.deepEqual(salesContextAfterStop(["Find me a truck", human, "Find me a sedan"]), { history: ["Find me a sedan"], paused: false });
 console.log("PASS recovered Green Room playbook lessons: payment, browsing, human request");
+
+// Synthetic progress statements are context, not authoritative CRM state.
+import { proposeTorqueSalesJourney } from "../src/lib/torque-sales-journey";
+const journey = (message: string, recentMessages: string[] = [], paused = false, hasBattle = false) =>
+  proposeTorqueSalesJourney({ message, recentMessages, paused, hasBattle });
+const progressCases = [
+  ["I've chosen the car.", "VERIFY_SELECTION"],
+  ["I already test drove it.", "TRADE_OR_FIGURES"],
+  ["I got a written appraisal.", "REVIEW_FIGURES"],
+  ["I have an itemized quote.", "REVIEW_FIGURES"],
+  ["I've reviewed the written quote.", "DECISION"],
+  ["I purchased the car.", "DELIVERY"],
+  ["I took delivery.", "OWNERSHIP"],
+] as const;
+for (const [message, topic] of progressCases) {
+  const direct = journey(message);
+  assert.equal(direct?.journey.topic, topic);
+  assert.equal(direct?.journey.basis, "CURRENT_USER_STATEMENT");
+  assert.equal(direct?.journey.state, "PROPOSAL_ONLY");
+  assert.equal(direct?.journey.dealershipActionConfirmed, false);
+  assert.equal(direct?.journey.authorityEffect, "NONE");
+  const followup = journey("What's next?", [message, "Thanks."]);
+  assert.equal(followup?.journey.topic, topic);
+  assert.equal(followup?.journey.basis, "RECENT_USER_STATEMENT");
+}
+assert.equal(journey("What's next?", ["Can I schedule a test drive?"])?.journey.topic, "TEST_DRIVE");
+assert.equal(journey("What's next?", ["Can I schedule a test drive?"])?.journey.basis, "RECENT_PROCESS_QUESTION");
+assert.equal(journey("What's next?", ["I don't think I bought the car"])?.journey.topic, "DISCOVERY");
+for (const message of ["I didn't test drive it.", "If I bought the car", "I purchased the car?", "I purchased the car but changed my mind.", "Find me another SUV", "Compare those cars", "No thanks"]) {
+  assert.equal(journey(message), null, message);
+  assert.equal(journey("What's next?", ["I took delivery.", message])?.journey.basis, "INSUFFICIENT_CONTEXT", message);
+}
+assert.equal(journey("What's next?", ["I took delivery."], true), null);
+assert.equal(journey("What's next?", ["I took delivery."], false, true), null);
+assert.equal(journey("What's next?")?.journey.basis, "INSUFFICIENT_CONTEXT");
+console.log("PASS_TORQUE_SALES_JOURNEY: 7 direct and follow-up progress cases, ambiguity, correction, pause, Battle, no authority");
+assert.equal(journey("I already test drove it, what's next?")?.journey.topic, "TRADE_OR_FIGURES");
+assert.equal(journey("I didn't test drive it, what's next?"), null);
