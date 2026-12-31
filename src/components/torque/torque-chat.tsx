@@ -6,7 +6,7 @@ import { Bot, ChevronDown, ExternalLink, Loader2, Send, Sparkles, X } from "luci
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { LeadModal } from "@/components/matcher/lead-modal";
 import { chooseTorqueBattlePair } from "@/lib/torque-battle-candidates";
-import { explicitlyStopsSales, salesContextAfterStop } from "@/lib/torque-sales-guidance";
+import { explicitlyPausesSales, salesContextAfterStop } from "@/lib/torque-sales-guidance";
 import { buildTorqueConversationRequest, MAX_TORQUE_MESSAGE_CHARS } from "@/lib/torque-conversation-window";
 import { buildPortableTorqueBrief } from "@/lib/torque-shopping-brief";
 
@@ -161,7 +161,7 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
     event.preventDefault();
     const message = input.trim();
     if (!message || busy) return;
-    const lastStop = turns.findLastIndex(turn => turn.role === "user" && explicitlyStopsSales(turn.text));
+    const lastStop = turns.findLastIndex(turn => turn.role === "user" && explicitlyPausesSales(turn.text));
     const recentHistory = turns.slice(Math.max(0, lastStop)).filter(turn => turn.role === "user").map(turn => turn.text);
     // Keep the refusal visible to the stateless server even if many courtesy
     // or educational messages follow it. Resume only on a new shopping request.
@@ -174,7 +174,7 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
       ? { body: JSON.stringify({ ...envelope, battle: battleContext }), historyLimited: false }
       : buildTorqueConversationRequest(envelope, history);
 
-    const stopRequested = explicitlyStopsSales(message);
+    const stopRequested = explicitlyPausesSales(message);
     if (stopRequested) setBattleContext(null);
     setTurns((current) => [...current, { role: "user", text: message, historyLimited: request.historyLimited }]);
     setInput("");
@@ -187,17 +187,18 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
         body: request.body,
       });
       const body = (await response.json().catch(() => ({}))) as TorqueResponse;
-      if (stopRequested || body.salesGuidance?.kind === "STOPPED" || body.salesGuidance?.kind === "PAUSED") {
+      if (stopRequested || body.salesGuidance?.kind === "STOPPED" || body.salesGuidance?.kind === "PAUSED" || body.salesGuidance?.kind === "DECISION_TIME" || body.salesGuidance?.kind === "OTHER_DECISION_MAKER" || body.salesGuidance?.kind === "HUMAN_REQUEST") {
         setBattleContext(null);
       } else if (body.battle?.vins?.length === 2 && typeof body.battle.priority === "string") {
         setBattleContext({ vins: body.battle.vins, priority: body.battle.priority });
       }
-      const text = stopRequested && body.salesGuidance?.kind !== "STOPPED"
+      const pauseConfirmed = ["STOPPED", "DECISION_TIME", "OTHER_DECISION_MAKER", "HUMAN_REQUEST"].includes(body.salesGuidance?.kind ?? "");
+      const text = stopRequested && !pauseConfirmed
         ? "I've paused recommendations in this chat. The server did not confirm the request; no change to outside contact preferences is verified."
         : body.answer ||
         body.message ||
         "I couldn't verify that cleanly yet. I’d rather stop than make something up.";
-      setTurns((current) => [...current, { role: "torque", text, response: stopRequested && body.salesGuidance?.kind !== "STOPPED" ? undefined : body }]);
+      setTurns((current) => [...current, { role: "torque", text, response: stopRequested && !pauseConfirmed ? undefined : body }]);
     } catch {
       setTurns((current) => [
         ...current,
@@ -215,7 +216,7 @@ export function TorqueChat({ mode = "floating", initialPrompt = "", allowVerifie
 
   // Reflect only the last search response from this local session. No inferred
   // personal profile, persistence or unverified customer requirement claims.
-  const lastStop = turns.findLastIndex(turn => turn.role === "user" && explicitlyStopsSales(turn.text));
+  const lastStop = turns.findLastIndex(turn => turn.role === "user" && explicitlyPausesSales(turn.text));
   const latestSearchTurn = turns.slice(lastStop + 1).reverse().find(
     (turn) => turn.role === "torque" && Array.isArray(turn.response?.customerRequirements),
   );

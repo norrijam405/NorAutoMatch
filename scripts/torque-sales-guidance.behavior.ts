@@ -39,3 +39,60 @@ assert.deepEqual(salesContextAfterStop(["I need a truck", "No thanks", "Thanks",
 assert.deepEqual(salesContextAfterStop(["I need a truck", "No thanks", "Thanks", "What are dealer fees on an SUV?", "Find me a sedan", "What about mileage?"]), { history: ["Find me a sedan", "What about mileage?"], paused: false });
 assert.deepEqual(salesContextAfterStop(["I need a truck", "No thanks", "Find me a sedan", "Stop."]), { history: [], paused: true });
 console.log("PASS_TORQUE_SALES_GUIDANCE_BOUNDARIES");
+
+// New authored practice cases: objection isolation, respectful guidance, and
+// provisional customer-controlled process questions. Not trainer transcripts.
+const added = [
+  ["I'm just looking.", "BROWSING", /without making a commitment/i],
+  ["I need to think about it.", "DECISION_TIME", /pause the search/i],
+  ["I need to talk to my wife first.", "OTHER_DECISION_MAKER", /decide together[\s\S]*pause/i],
+  ["Another dealership has a better price.", "COMPETING_OFFER", /itemized written[\s\S]*can't verify or promise to beat/i],
+  ["My trade-in offer is too low.", "TRADE_VALUE", /appraisal[\s\S]*payoff[\s\S]*can't promise/i],
+  ["I have bad credit. Can you get me approved?", "CREDIT_CONCERN", /can't promise approval[\s\S]*authorized application|authorized application[\s\S]*can't promise approval/i],
+  ["I don't want to give you my phone number.", "PRIVACY_CONCERN", /don't enter Social Security[\s\S]*authorized secure channel/i],
+  ["I'm worried about hidden damage in this used car.", "CONDITION_CONCERN", /VIN-specific[\s\S]*independent inspection/i],
+  ["The dealership is too far away.", "DISTANCE_OR_TIME", /verify[\s\S]*can't confirm/i],
+  ["The price is too high.", "PRICE_NEGOTIATION", /can't authorize a discount[\s\S]*without changing your stated budget/i],
+  ["How does the car buying process work?", "PROCESS_OVERVIEW", /needs and budget[\s\S]*test drive[\s\S]*appraisal[\s\S]*written quote[\s\S]*delivery/i],
+  ["Can I schedule a test drive?", "TEST_DRIVE_STEP", /haven't booked an appointment/i],
+  ["How does a trade-in work?", "TRADE_APPRAISAL_STEP", /No trade value has been established/i],
+  ["Can I get an itemized quote?", "FIGURES_STEP", /written itemized quote[\s\S]*can't confirm figures/i],
+  ["I'm ready to buy this car.", "PURCHASE_STEP", /nothing has been reserved, submitted or purchased/i],
+  ["What should I check at delivery?", "DELIVERY_STEP", /Nothing here confirms a sale or schedules delivery/i],
+  ["Thanks.", "COURTESY", /You're welcome/i],
+] as const;
+for (const [message, kind, evidence] of added) {
+  const guidance = reply(message);
+  assert.equal(guidance?.kind, kind, message);
+  assert.match(guidance!.answer, evidence);
+  assert.doesNotMatch(guidance!.answer, /you're approved|guaranteed approval|we'll beat|appointment (?:is )?booked|you must buy/i);
+  console.log("PASS added guidance:", kind);
+}
+for (const message of ["I need to talk to my wife first.", "I need to think about it."]) {
+  assert.equal(reply(message, false, true)?.kind, message.includes("wife") ? "OTHER_DECISION_MAKER" : "DECISION_TIME");
+  assert.deepEqual(salesContextAfterStop(["Find me a truck", message, "Thanks"]), { history: [], paused: true });
+  assert.deepEqual(salesContextAfterStop(["Find me a truck", message, "Find me a sedan"]), { history: ["Find me a sedan"], paused: false });
+}
+assert.equal(reply("Show me an SUV under $30,000, I have bad credit."), null);
+assert.equal(reply("Compare these two cars, the price is too high?", false, true), null);
+assert.equal(reply("Thanks.", true)?.kind, "PAUSED");
+assert.equal(reply("I need to decide on AWD"), null);
+assert.equal(reply("I don't want leather"), null);
+assert.equal(reply("I want to test drive a car and show me available SUVs"), null);
+console.log("PASS_TORQUE_EXPANDED_OBJECTION_AND_PROCESS_GUIDANCE");
+
+// Recovered Oct 28 Green Room and NAM playbook lessons; these prompts are
+// paraphrased regression cases based on the training record, not raw transcripts.
+const trainingPayment = reply("I'm not paying $500 a month for a Nissan. I can get a CR-V for that.");
+assert.equal(trainingPayment?.kind, "PAYMENT_EDUCATION");
+assert.match(trainingPayment!.answer, /monthly ceiling firm[\s\S]*value/i);
+assert.doesNotMatch(trainingPayment!.answer, /can't afford|cannot afford|guaranteed approval/i);
+const trainingBrowser = reply("I'm just looking. I like both trucks and sedans and I'm not in a hurry.");
+assert.equal(trainingBrowser?.kind, "BROWSING");
+assert.match(trainingBrowser!.answer, /truck[\s\S]*sedan[\s\S]*actual|truck[\s\S]*sedan[\s\S]*driving/i);
+const human = "Can I talk to a real person?";
+assert.equal(reply(human, false, true)?.kind, "HUMAN_REQUEST");
+assert.match(reply(human)!.answer, /stop the automated sales questions[\s\S]*can't directly transfer[\s\S]*No contact request has been sent/i);
+assert.deepEqual(salesContextAfterStop(["Find me a truck", human, "Thanks"]), { history: [], paused: true });
+assert.deepEqual(salesContextAfterStop(["Find me a truck", human, "Find me a sedan"]), { history: ["Find me a sedan"], paused: false });
+console.log("PASS recovered Green Room playbook lessons: payment, browsing, human request");

@@ -1,7 +1,10 @@
+import { deferredSalesGuidance, explicitlyDefersSales, explicitlyRequestsHuman, resolveAdditionalSalesObjection, resolveSalesProcessQuestion, type TorqueObjectionKind } from "./torque-sales-objections";
+
 /** Bounded deterministic conversation support. No inventory, provider calls,
  * financing calculations, customer writes, or dealer-specific claims. */
 export type TorqueSalesGuidanceKind =
-  | "STOPPED" | "PAUSED" | "PAYMENT_EDUCATION" | "OUT_THE_DOOR_EDUCATION" | "URGENCY_CHECK";
+  | "STOPPED" | "PAUSED" | "PAYMENT_EDUCATION" | "OUT_THE_DOOR_EDUCATION" | "URGENCY_CHECK"
+  | TorqueObjectionKind;
 
 export type TorqueSalesGuidance = {
   kind: TorqueSalesGuidanceKind;
@@ -19,17 +22,23 @@ export function explicitlyStopsSales(message: string): boolean {
     /\b(?:please\s+stop\s+(?:trying to sell|selling|pitching|showing me cars)|stop trying to sell me|stop showing me (?:cars|vehicles)|(?:i'm|i am) not interested in (?:that|this|the) (?:vehicle|car|truck|suv)|(?:do not|don't) contact me|i(?:'m| am) done shopping|no me interesa (?:ese|este) (?:auto|carro|veh[ií]culo)|deja de intentar venderme)\b/.test(text);
 }
 
+/** Both a hard refusal and an explicit deliberation request clear the
+ * recommendation context; a casual browsing objection does not. */
+export function explicitlyPausesSales(message: string): boolean {
+  return explicitlyStopsSales(message) || explicitlyDefersSales(normalized(message)) || explicitlyRequestsHuman(normalized(message));
+}
+
 /** After a pause, only an explicit fresh shopping request resumes search.
  * This is best-effort within the bounded, caller-provided chat history. */
 export function explicitlyResumesSales(message: string): boolean {
   const text = normalized(message);
-  return !explicitlyStopsSales(text) && /^(?:please\s+|actually,?\s+|okay,?\s+|now\s+)?(?:start (?:a )?new search|start over|resume (?:my |the )?search|(?:find|show|recommend) me\b|(?:find|show|recommend) (?:an?|some|other|another|cars|trucks|suvs|vehicles)\b|(?:i (?:want|need|am looking for)|i'm looking for) (?:an?|some|another|a different)\b|let's (?:keep shopping|start over|look for)\b)/.test(text);
+  return !explicitlyPausesSales(text) && /^(?:please\s+|actually,?\s+|okay,?\s+|now\s+)?(?:start (?:a )?new search|start over|resume (?:my |the )?search|(?:find|show|recommend) me\b|(?:find|show|recommend) (?:an?|some|other|another|cars|trucks|suvs|vehicles)\b|(?:i (?:want|need|am looking for)|i'm looking for) (?:an?|some|another|a different)\b|let's (?:keep shopping|start over|look for)\b)/.test(text);
 }
 
 export function salesContextAfterStop(history: string[]): { history: string[]; paused: boolean } {
   let lastStop = -1;
   for (let i = 0; i < history.length; i++) {
-    if (explicitlyStopsSales(history[i])) lastStop = i;
+    if (explicitlyPausesSales(history[i])) lastStop = i;
   }
   if (lastStop < 0) return { history, paused: false };
   const recent = history.slice(lastStop + 1);
@@ -53,6 +62,14 @@ export function resolveTorqueSalesGuidance(input: {
     };
   }
 
+  if (explicitlyRequestsHuman(text)) return {
+    kind: "HUMAN_REQUEST",
+    answer: "Absolutely. I'll stop the automated sales questions here. I can't directly transfer this chat or confirm a salesperson has received it. If you choose to continue with a person, use the dealership's confirmed contact channel. No contact request has been sent.",
+  };
+
+  const deferral = deferredSalesGuidance(text);
+  if (deferral) return deferral;
+
   // Preserve exact-VIN comparison and explicit search routes. General education
   // may answer a direct question, but never substitute for a shopping request.
   const activeShopping = /\b(?:find|show|search for|recommend|compare|list)\s+(?:me\s+|us\s+|the\s+|a\s+|an\s+|some\s+|other\s+|another\s+|new\s+|used\s+|available\s+|\d+\s+)*(?:cars?|vehicles?|trucks?|suvs?|sedans?|options|inventory|vins?)\b/.test(text)
@@ -70,7 +87,11 @@ export function resolveTorqueSalesGuidance(input: {
 
     const paymentTopic = /\b(?:monthly payments?|payments? per month|monthly car payment|car payments?|apr|loan term)\b/.test(text) ||
       /\$\s*\d[\d,.]*\s*(?:\/\s*mo(?:nth)?\b|per month\b|a month\b)/.test(text);
-    const explicitQuestionOrObjection = /\?|\b(?:how (?:does|do|can|much)|what (?:affects|determines|changes)|explain|(?:don'?t|do not) want|too (?:high|expensive)|can'?t afford)\b/.test(text);
+    const explicitQuestionOrObjection = /\?|\b(?:how (?:does|do|can|much)|what (?:affects|determines|changes)|explain|(?:don'?t|do not) want|too (?:high|expensive)|(?:i'm|i am) not paying|can'?t afford)\b/.test(text);
+    if (paymentTopic && explicitQuestionOrObjection && /\b(?:i can get|i could get|for (?:that|the same))\b/.test(text)) return {
+      kind: "PAYMENT_EDUCATION",
+      answer: "Fair. We can look at what you're getting for the payment rather than argue brands. A payment depends on the vehicle, trade, down payment, APR and term, so I can't verify that offer or guarantee a payment. Is your monthly ceiling firm, or is the main concern getting enough value for that amount?",
+    };
     if (paymentTopic && explicitQuestionOrObjection) return {
       kind: "PAYMENT_EDUCATION",
       answer: "I understand wanting to stay within a comfortable monthly payment. The payment depends on the amount financed (including taxes and fees if financed), down payment or trade-in equity, APR and loan term. A longer term can lower the monthly payment but increase total interest. I can't confirm a payment or lender approval from a listing. If you want to keep shopping, we can compare lower-priced options or review an itemized written quote with the lender's actual terms.",
@@ -81,6 +102,14 @@ export function resolveTorqueSalesGuidance(input: {
       kind: "OUT_THE_DOOR_EDUCATION",
       answer: "An advertised price isn't necessarily the out-the-door total. The total can include applicable taxes, title and registration charges, dealer fees and any selected add-ons; incentives may have eligibility conditions. Ask for an itemized written quote showing the complete total and which charges are optional. I won't treat a listing price as proof that the final amount is within your budget.",
     };
+  }
+
+  if (!activeShopping && !explicitVinOrLink && !(input.paused && explicitlyResumesSales(text))) {
+    const additional = resolveAdditionalSalesObjection(text);
+    // An acknowledgment following a pause still receives the explicit pause response.
+    if (additional && !(input.paused && additional.kind === "COURTESY")) return additional;
+    const process = resolveSalesProcessQuestion(text);
+    if (process) return process;
   }
 
   if (input.paused && !explicitlyResumesSales(text)) return {
