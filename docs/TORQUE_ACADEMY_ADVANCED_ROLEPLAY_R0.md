@@ -1,0 +1,16 @@
+# Torque Advanced Academy R0 — rehearsal and coaching
+This is a local, synthetic training/evaluation tool, not a production model, a customer-data importer, or an approved knowledge source. It extends the existing Academy contracts; no hosted storage or training authorization is added.
+
+## Curriculum
+Seven levels each have one practice and one distinct retest (three customer/reply turns each): fundamentals, product, negotiation, closing, advanced objections, bilingual and retention. The retest points to its practice case but does not imply a correction was applied or improvement occurred. Source is newly authored synthetic scenarios informed by the previously recovered Green Room playbook (02C). This is not the original historical training transcript or a dealership-specific approved procedure.
+
+## Run
+- `npm run test:torque-academy-advanced` — synthetic contract/workflow validation.
+- Compile with `tsc -p tsconfig.torque-academy-session.json`; run `node .tmp-torque-academy-session/scripts/torque-academy-advanced-http.behavior.js` only against a locally running standalone demo with representative inventory, no credentials, and inference off. Set `NORAUTO_TORQUE_TEST_HTTP_URL` (loopback only) and `NORAUTO_TORQUE_TEST_BUILD` (tested build reference). The script prints JSON review packets, not grades.
+- Customer prompts and history alone are passed to the responder; later scripted turns, hard stops and coach checks are not. The local deterministic route receives only customer history (not assistant history); this is the current runtime boundary.
+- A reviewer checks each actual Torque reply against its turn rubric, assesses language separately, references the exact reply turn ID, and records hard stops and corrections. `assessAdvancedCoachReview` validates that every reply is reviewed exactly once, language metadata mismatches cannot be passed over, and corrections are required for failed or unsafe reviews. Evidence of hard stops forces FAIL. The reviewer ID is offline metadata, not authenticated identity or approval. It is not a UI; no real human review has been performed by the harness.
+- After correction, run a distinct linked retest and have a qualified coach review it independently. A later implementation must bind the practice, corrections, model/prompt version, retest and authorized reviewer before deriving or approving any lesson. A scripted retest is not evidence of improvement by itself.
+- No automatic knowledge promotion: all captures await human review; all debrief outputs have lessonApproval NOT_APPROVED and qualifyForProductionModelPromotion false. Existing session and lesson gates remain unchanged. Future approved lessons require consent/redaction, source evidence, review authority, evaluation linkage and real qualification as applicable.
+
+## Current limitations
+Fixture tests validate workflow, not conversation quality. Scripted customer paths do not adapt to candidate replies. Language tags are reported metadata, not semantic proof of fluency. No live model or provider use, customer-facing Academy, authentication, persistence, trainer upload or integration with actual IgniAqua was enabled. Use authorized human review, not the fixture verdict, as coaching evidence.

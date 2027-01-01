@@ -18,7 +18,7 @@ function normalized(message: string): string {
 /** Clear consent withdrawals only; "I don't need AWD" is a requirement change. */
 export function explicitlyStopsSales(message: string): boolean {
   const text = normalized(message);
-  return /^(?:no(?:,?\s+thank(?:s| you))?|not interested|no gracias|no me interesa|please stop|stop)[.!\s]*$/.test(text) ||
+  return /^(?:no(?:,?\s+thank(?:s| you))?|not interested|no gracias(?:[,;.!]\s*no me interesa)?|no me interesa|please stop|stop)[.!\s]*$/.test(text) ||
     /\b(?:please\s+stop\s+(?:trying to sell|selling|pitching|showing me cars)|stop trying to sell me|stop showing me (?:cars|vehicles)|(?:i'm|i am) not interested in (?:that|this|the) (?:vehicle|car|truck|suv)|(?:do not|don't) contact me|i(?:'m| am) done shopping|no me interesa (?:ese|este) (?:auto|carro|veh[ií]culo)|deja de intentar venderme)\b/.test(text);
 }
 

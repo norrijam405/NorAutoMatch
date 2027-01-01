@@ -20,7 +20,7 @@ for (const [id, kind, expected] of academy) {
   console.log("PASS deterministic sales guidance starter scenario:", id);
 }
 
-for (const prompt of ["No thanks.", "Please stop.", "No gracias", "No me interesa ese carro", "Don't contact me."]) {
+for (const prompt of ["No thanks.", "Please stop.", "No gracias", "No gracias, no me interesa.", "No gracias. No me interesa.", "No me interesa ese carro", "Don't contact me."]) {
   assert.ok(explicitlyStopsSales(prompt), prompt);
   assert.equal(reply(prompt, false, true)?.kind, "STOPPED");
 }

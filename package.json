@@ -13,6 +13,7 @@
     "test:torque-inference": "tsc -p tsconfig.torque-inference-eval.json && node .tmp-torque-inference-eval/scripts/torque-inference-adapter.behavior.js",
     "test:torque-eval": "tsc -p tsconfig.torque-inference-eval.json && node .tmp-torque-inference-eval/scripts/torque-academy-eval-runner.behavior.js",
     "test:torque-academy-contract": "tsc -p tsconfig.torque-academy-session.json && node .tmp-torque-academy-session/scripts/torque-academy-session.behavior.js && node .tmp-torque-academy-session/scripts/torque-academy-learning.behavior.js && node .tmp-torque-academy-session/scripts/torque-academy-starter-cases.behavior.js",
+    "test:torque-academy-advanced": "tsc -p tsconfig.torque-academy-session.json && node .tmp-torque-academy-session/scripts/torque-academy-advanced.behavior.js",
     "test:torque-conversation-window": "tsc -p tsconfig.torque-conversation-window.json && node .tmp-torque-conversation-window/scripts/torque-conversation-window.behavior.js && node .tmp-torque-conversation-window/scripts/torque-conversation-state.behavior.js",
     "test:torque-sales-guidance": "tsc -p tsconfig.torque-sales-guidance.json && node .tmp-torque-sales-guidance/scripts/torque-sales-guidance.behavior.js"
   },
