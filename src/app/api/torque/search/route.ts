@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       handoff: { required: false },
       salesGuidance: { kind: guidance.kind, basis: "DETERMINISTIC_GENERAL_GUIDANCE" },
       ...(journey ? { salesJourney: journey.journey } : {}),
-      languageMetadata,
+      languageMetadata: { ...languageMetadata, responseLanguage: existingGuidance?.responseLanguage ?? languageMetadata.responseLanguage },
       torqueRuntime,
       evidenceBoundary: noMatchEvidenceBoundary,
     }, 200);

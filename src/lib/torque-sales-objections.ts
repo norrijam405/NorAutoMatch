@@ -71,6 +71,10 @@ export function resolveAdditionalSalesObjection(text: string): TorqueObjectionGu
     kind: "BROWSING",
     answer: "No rush. A truck can make sense if you need a bed, towing or hauling; a sedan may be easier for everyday commuting and parking. Exact capability and costs vary by model. If you'd like, we can narrow it down by the kind of driving you actually do.",
   };
+  if (/\b(?:just (?:looking|browsing)|shopping around|not in a hurry)\b/.test(text) && /\btrucks?\b/.test(text) && /\bsuvs?\b/.test(text)) return {
+    kind: "BROWSING",
+    answer: "No rush. A truck may be useful for hauling or towing, while an SUV offers enclosed cargo and passenger space. The right choice depends on the exact vehicle. What will you use it for most often?",
+  };
   if (/^(?:i(?:'m| am) )?just (?:looking|browsing|shopping around)[.!\s]*$/.test(text) ||
       /^(?:i(?:'m| am) )?only (?:looking|browsing)[.!\s]*$/.test(text)) return {
     kind: "BROWSING",

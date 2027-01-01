@@ -244,6 +244,11 @@ function compareListedEquipment(
         !/leatherette|synthetic|vegan|artificial|faux|leather[- ]?appointed|leather[- ]?trimmed|leather[- ]?wrapped/i.test(item) &&
         /seat|upholstery|interior/i.test(item);
     }
+    if (requested === "thirdrow" || requested === "adaptivecruisecontrol") {
+      // A listed feature must be affirmative, not an unavailable/optional
+      // equipment label. This does not certify physical installation.
+      if (/\b(?:no|not|without|delete[ds]?|unavailable|optional|preparation|prep|ready|capable)\b/i.test(item)) return false;
+    }
     const alternatives = aliases(String(requirement.value));
     return alternatives.some(term => {
       const needle = normalize(term);
@@ -271,6 +276,8 @@ function compareExclusion(
 function aliases(value: string) {
   const normalized = normalize(value);
   const map: Record<string, string[]> = {
+    thirdrow: ["third row", "3rd row"],
+    adaptivecruisecontrol: ["adaptive cruise control", "adaptive cruise"],
     kingcab: ["king cab"],
     crewcab: ["crew cab"],
     long: ["6 foot", "6-foot", "long bed", "extended bed"],

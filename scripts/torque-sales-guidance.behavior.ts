@@ -134,3 +134,16 @@ assert.equal(journey("What's next?")?.journey.basis, "INSUFFICIENT_CONTEXT");
 console.log("PASS_TORQUE_SALES_JOURNEY: 7 direct and follow-up progress cases, ambiguity, correction, pause, Battle, no authority");
 assert.equal(journey("I already test drove it, what's next?")?.journey.topic, "TRADE_OR_FIGURES");
 assert.equal(journey("I didn't test drive it, what's next?"), null);
+
+// 02F: direct education and scoped Spanish refusal/price responses.
+assert.equal(reply("Actually, please explain AWD versus 4WD in English.")?.kind, "DRIVETRAIN_EDUCATION");
+assert.equal(reply("Compare AWD vs 4WD")?.kind, "DRIVETRAIN_EDUCATION");
+assert.equal(reply("Compare AWD vs 4WD SUVs under $25,000"), null);
+assert.equal(reply("Explain AWD vs 4WD", false, true), null);
+assert.equal(reply("I'm just looking. I like trucks and SUVs.")?.kind, "BROWSING");
+assert.equal(reply("No gracias no me interesa.")?.kind, "STOPPED");
+assert.equal(reply("No me contacten.")?.responseLanguage, "es-MX");
+assert.match(reply("No me contacten.")!.answer, /no cambia tus preferencias de contacto fuera del chat/);
+assert.equal(reply("No necesito tracción integral."), null);
+assert.equal(reply("Tengo un presupuesto de $18,000 en total. ¿Qué incluye el precio final?")?.responseLanguage, "es-MX");
+console.log("PASS_TORQUE_02F_DIRECT_EDUCATION");

@@ -1,3 +1,5 @@
+import { bodyTypesMentioned, bodyWithdrawal, isTorqueDrivetrainEducation } from "./torque-requirement-language";
+
 export type TorqueRequirementPriority = "MUST_HAVE" | "PREFERRED" | "OPEN";
 
 export type TorqueSalesRequirement<T> = {
@@ -61,7 +63,8 @@ const FEATURE_PATTERNS: Array<[RegExp, string]> = [
   [/sunroof|moonroof/i, "sunroof"],
   [/leather/i, "leather seating"],
   [/captain'?s\s+chairs?/i, "captain's chairs"],
-  [/third\s+row|3rd\s+row/i, "third row"],
+  [/(?:third|3rd)[-\s]+row/i, "third row"],
+  [/\badaptive cruise(?: control)?\b/i, "adaptive cruise control"],
   [/remote\s+start/i, "remote start"],
   [/apple\s+carplay/i, "Apple CarPlay"],
   [/android\s+auto/i, "Android Auto"],
@@ -70,7 +73,7 @@ const FEATURE_PATTERNS: Array<[RegExp, string]> = [
 ];
 
 export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInventorySpec {
-  const text = message.trim();
+  const text = message.trim().replace(/[‘’]/g, "'");
   const lower = text.toLowerCase();
   const spec: TorqueSalesInventorySpec = {
     packages: [],
@@ -78,6 +81,8 @@ export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInven
     exclusions: [],
     freeformNotes: [],
   };
+
+  if (isTorqueDrivetrainEducation(text)) return spec;
 
   const must = <T>(value: T): TorqueSalesRequirement<T> => ({
     value,
@@ -163,6 +168,13 @@ export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInven
     spec.maxPrice = must(Math.min(...priceCeilings.map(item => item.value)));
   }
 
+  const spanishBudget = text.match(/\bpresupuesto\s+m[aá]ximo(?:\s+es)?(?:\s+de)?\s*\$\s*(\d{1,3}(?:,\d{3})+|\d{4,7})(?![\d,]|\.\d)/i) ??
+    text.match(/\bpresupuesto\s+de\s*\$\s*(\d{1,3}(?:,\d{3})+|\d{4,7})\s+en total\b/i);
+  if (spanishBudget && !/\b(?:mensual(?:idad)?|al mes|por mes|month|monthly)\b/i.test(text)) {
+    const ceiling = Number(spanishBudget[1].replace(/,/g, ""));
+    if (Number.isSafeInteger(ceiling) && ceiling > 0) spec.maxPrice = must(Math.min(ceiling, spec.maxPrice?.value ?? ceiling));
+  }
+
   const maxMileage = text.match(/(?:under|below|max(?:imum)?|less than|fewer than|no more than|not more than)\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*(k|thousand)?\s*(?:miles?|mi)\b/i);
   if (maxMileage) {
     const raw = Number(maxMileage[1].replace(/,/g, ""));
@@ -200,14 +212,16 @@ export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInven
   else if (/\bsl\b/i.test(text)) spec.trim = preferenceNear("sl") ? preferred("SL") : must("SL");
   else if (/\bsv\b/i.test(text)) spec.trim = preferenceNear("sv") ? preferred("SV") : must("SV");
 
-  if (/\b(?:suv|crossover)\b/i.test(text) && /\b(?:minivan|mini-van)\b/i.test(text) && /\b(?:or|either|both)\b/i.test(text)) {
+  const bodyText = bodyWithdrawal(text).affirmativeText;
+  const mentionedBodies = bodyTypesMentioned(bodyText);
+  if (mentionedBodies.length === 2 && mentionedBodies.includes("SUV") && mentionedBodies.includes("MINIVAN") &&
+      /\b(?:or|either|both)\b/i.test(bodyText)) {
     spec.bodyTypeAlternatives = must(["SUV", "MINIVAN"]);
+  } else if (mentionedBodies.length === 1) {
+    spec.bodyType = must(mentionedBodies[0]);
   }
-  if (/\bminivan|mini-van|people carrier\b/i.test(text)) spec.bodyType = must("MINIVAN");
-  else if (/\btruck|pickup\b/i.test(text)) spec.bodyType = must("TRUCK");
-  else if (/\bsedan\b/i.test(text)) spec.bodyType = must("SEDAN");
-  else if (/\bsuv|crossover\b/i.test(text)) spec.bodyType = must("SUV");
-  if (spec.bodyTypeAlternatives) delete spec.bodyType;
+  // Multiple other body categories are ambiguous, not permission to pick the
+  // first regex match. Ask for clarification rather than lock in a style.
 
   if (/\bv\s*[- ]?6\b|\b6\s*cylinder\b/i.test(text)) spec.engine = must("V6");
 
@@ -230,13 +244,28 @@ export function parseTorqueSalesInventorySpec(message: string): TorqueSalesInven
   // asking for leather needs evidence, not an inferred trim-level promise.
   if (/\bleather\b/i.test(text)) spec.interiorMaterial = must("Leather");
 
-  // Seat capacity is a hard requirement; do not infer it from model names.
-  const seating = text.match(/\b(?:seat(?:s|ing)?\s*(?:for|of)?|family\s+of|fit(?:s|ting)?\s+(?:a\s+)?(?:family\s+of)?|room\s+for)\s*(\d{1,2})\b/i);
-  const explicitSeatCount = seating ?? text.match(/\b(?:with|need|want|require)\s+(\d{1,2})\s+seats?\b/i);
-  if (explicitSeatCount) spec.seatingCapacity = must(Number(explicitSeatCount[1]));
+  // Seat capacity is a hard requirement; never infer it from a model.
+  const numberWords: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const seatNumber = "(\\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)";
+  const seating = text.match(new RegExp("\\b(?:seat(?:s|ing)?\\s*(?:for|of)?|family\\s+of|fit(?:s|ting)?\\s+(?:a\\s+)?(?:family\\s+of)?|room\\s+for)\\s*" + seatNumber + "\\b", "i"));
+  const explicitSeatCount = seating ?? text.match(new RegExp("\\b" + seatNumber + "[- ]+(?:seats?|seaters?|passengers?)\\b", "i"));
+  if (explicitSeatCount) spec.seatingCapacity = must(numberWords[explicitSeatCount[1].toLowerCase()] ?? Number(explicitSeatCount[1]));
 
   for (const [pattern, feature] of FEATURE_PATTERNS) {
-    if (pattern.test(text) && feature !== "leather seating") spec.features.push(must(feature));
+    const matches = [...text.matchAll(new RegExp(pattern.source, pattern.flags + "g"))];
+    if (!matches.length || feature === "leather seating") continue;
+    const optionalOnly = matches.every(match => {
+      // Only an explicit preference immediately attached to the feature may
+      // soften it. A preference for another feature must not weaken this one.
+      const before = text.slice(Math.max(0, match.index - 48), match.index);
+      const after = text.slice(match.index + match[0].length);
+      const explicitPreference = /\b(?:prefer|preferably|would like|nice to have)\s+(?:a\s+)?$/i.test(before) ||
+        /^\s+(?:would be nice|is optional|if possible)\b/i.test(after);
+      const explicitHard = /\b(?:must have|must-have|need|require)\s+(?:a\s+)?$/i.test(before) ||
+        /^\s+(?:is (?:a )?must[- ]have|is non-negotiable|is required)\b/i.test(after);
+      return explicitPreference && !explicitHard;
+    });
+    spec.features.push(optionalOnly ? preferred(feature) : must(feature));
   }
 
   const tow = text.match(/(?:tow|towing).*?(\d{4,5})\s*(?:lb|lbs|pounds)/i);

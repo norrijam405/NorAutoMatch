@@ -1,5 +1,6 @@
 import { parseTorqueSalesInventorySpec, type TorqueSalesInventorySpec } from "./torque-sales-inventory-spec";
 
+import { bodyWithdrawal, withdrawsSpanishDrivetrain } from "./torque-requirement-language";
 import { MAX_TORQUE_HISTORY_TURNS } from "./torque-conversation-window";
 export { readRecentCustomerMessages } from "./torque-conversation-window";
 
@@ -21,19 +22,26 @@ export function combinedCustomerSpec(history: string[], latest: string): TorqueS
     }
     // A customer withdrawing a requirement must never have it re-added merely
     // because the same word also appears in the withdrawal sentence.
+    const bodyChanges = bodyWithdrawal(turn);
+    if (result.bodyType && bodyChanges.removed.includes(result.bodyType.value)) delete result.bodyType;
+    if (result.bodyTypeAlternatives && bodyChanges.removed.length) {
+      const alternatives = result.bodyTypeAlternatives.value.filter(type => !bodyChanges.removed.includes(type));
+      if (alternatives.length === 1) result.bodyType = { ...result.bodyTypeAlternatives, value: alternatives[0] };
+      if (alternatives.length < 2) delete result.bodyTypeAlternatives;
+    }
     const withdrawn: Array<(typeof scalarFields)[number]> = [];
     // Equipment withdrawals are separate from features. The parser can read
     // "leather" in a negative sentence, so remove old material and suppress
     // same-turn reintroduction unless the customer then affirmatively asks.
     const noLongerLeather = /\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want|care about)\s+(?:an?\s+)?(?:genuine\s+)?leather(?:\s+seats?|\s+interior|\s+upholstery)?\b/i.test(turn);
     if (noLongerLeather) withdrawn.push("interiorMaterial");
-    if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want|care about)\s+(?:an?\s+)?(?:awd|4wd|4x4|four.wheel.drive|all.wheel.drive)\b/i.test(turn)) {
+    if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want|care about)\s+(?:an?\s+)?(?:awd|4wd|4x4|four.wheel.drive|all.wheel.drive)\b/i.test(turn) || withdrawsSpanishDrivetrain(turn)) {
       withdrawn.push("drivetrain");
     }
     if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want)\s+(?:a\s+)?(?:fully?\s+electric|electric|ev)\b/i.test(turn)) {
       withdrawn.push("fuelType");
     }
-    if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want)\s+(?:a\s+)?(?:seven|\d{1,2})[- ]?(?:seater|seats?|passengers?)\b/i.test(turn)) {
+    if (/\b(?:no longer|don'?t|do not|not)\s+(?:need|require|want)\s+(?:a\s+)?(?:two|three|four|five|six|seven|eight|nine|ten|\d{1,2})[- ]?(?:seater|seats?|passengers?)\b/i.test(turn)) {
       withdrawn.push("seatingCapacity");
     }
     for (const field of withdrawn) delete result[field];
@@ -54,8 +62,9 @@ export function combinedCustomerSpec(history: string[], latest: string): TorqueS
       // sunroof" is an affirmative request and must remain eligible.
       const negativePart = clause.split(/\b(?:but|however|instead)\b/i)[0];
       if (/\b(?:sunroof|moonroof)\b/i.test(negativePart)) withdrawnFeatures.add("sunroof");
+      if (/\badaptive cruise(?: control)?\b/i.test(negativePart)) withdrawnFeatures.add("adaptive cruise control");
       if (/\bheated seats?\b/i.test(negativePart)) withdrawnFeatures.add("heated seats");
-      if (/\b(?:third|3rd) row\b/i.test(negativePart)) withdrawnFeatures.add("third row");
+      if (/\b(?:third|3rd)[-\s]+row\b/i.test(negativePart)) withdrawnFeatures.add("third row");
       if (/\bpanoramic (?:roof|moonroof)\b/i.test(negativePart)) withdrawnFeatures.add("panoramic roof");
     }
     if (withdrawnFeatures.size) {
