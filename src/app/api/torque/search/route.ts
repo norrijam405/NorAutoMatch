@@ -1,3 +1,4 @@
+import { resolveTorqueDiscovery } from "@/lib/torque-discovery-guidance";
 import { explicitOrrListing, checkExplicitOrrListing } from "@/lib/torque-official-listing-link";
 import { NextResponse } from "next/server";
 import { inventory } from "@/lib/inventory";
@@ -101,7 +102,10 @@ export async function POST(request: Request) {
   const journey = existingGuidance ? null : proposeTorqueSalesJourney({
     message, recentMessages: requestRecentMessages, paused, hasBattle: suppliedBattle != null,
   });
-  const guidance = existingGuidance ?? journey;
+  const discovery = existingGuidance || journey ? null : resolveTorqueDiscovery({
+    message, history: requestRecentMessages, paused, hasBattle: suppliedBattle != null,
+  });
+  const guidance = existingGuidance ?? journey ?? discovery;
   if (guidance) {
     // A refusal ends the current sales search even during Garage Battle.
     // No catalog, research, CRM, or auth call is necessary for general guidance.
@@ -116,7 +120,8 @@ export async function POST(request: Request) {
       handoff: { required: false },
       salesGuidance: { kind: guidance.kind, basis: "DETERMINISTIC_GENERAL_GUIDANCE" },
       ...(journey ? { salesJourney: journey.journey } : {}),
-      languageMetadata: { ...languageMetadata, responseLanguage: existingGuidance?.responseLanguage ?? languageMetadata.responseLanguage },
+      ...(discovery ? { needsMoreDetail: true, salesSpec: discovery.salesSpec, customerRequirements: discovery.customerRequirements } : {}),
+      languageMetadata: { ...languageMetadata, responseLanguage: existingGuidance?.responseLanguage ?? discovery?.responseLanguage ?? languageMetadata.responseLanguage },
       torqueRuntime,
       evidenceBoundary: noMatchEvidenceBoundary,
     }, 200);

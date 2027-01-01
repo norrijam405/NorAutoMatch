@@ -147,3 +147,33 @@ assert.match(reply("No me contacten.")!.answer, /no cambia tus preferencias de c
 assert.equal(reply("No necesito tracción integral."), null);
 assert.equal(reply("Tengo un presupuesto de $18,000 en total. ¿Qué incluye el precio final?")?.responseLanguage, "es-MX");
 console.log("PASS_TORQUE_02F_DIRECT_EDUCATION");
+
+// 02G: clarification before unverified equipment or lifestyle-fit claims.
+import { resolveTorqueDiscovery } from "../src/lib/torque-discovery-guidance";
+const discover = (message: string, history: string[] = [], paused = false, hasBattle = false) =>
+  resolveTorqueDiscovery({ message, history, paused, hasBattle });
+assert.equal(discover("Does the exact used SUV have heated seats and adaptive cruise?")?.kind, "VERIFY_VEHICLE_IDENTITY");
+assert.equal(discover("Does this truck have a sunroof?")?.kind, "VERIFY_VEHICLE_IDENTITY");
+assert.equal(discover("Does this SUV have a sunroof? VIN 1HGCM82633A123456"), null);
+assert.equal(discover("Does this SUV have a sunroof? Stock #A1234"), null);
+assert.equal(discover("Does this SUV have a sunroof? https://example.test/car"), null);
+assert.equal(discover("Does this SUV have a sunroof?", [], false, true), null);
+assert.equal(discover("Does this SUV have a sunroof?", [], true), null);
+const spanishPets = "Busco una SUV para mis dos perros grandes y mi presupuesto máximo es de $25,000.";
+assert.equal(discover(spanishPets)?.responseLanguage, "es-MX");
+assert.equal(discover(spanishPets)?.salesSpec.maxPrice?.value, 25000);
+const switchBack = discover("Ahora prefiero seguir en español. No necesito tracción integral.", [spanishPets, "Actually, please explain AWD versus 4WD in English."]);
+assert.equal(switchBack?.responseLanguage, "es-MX");
+assert.equal(switchBack?.salesSpec.maxPrice?.value, 25000);
+assert.equal(switchBack?.salesSpec.drivetrain, undefined);
+assert.equal(discover("I need an SUV for two dogs under $30,000")?.responseLanguage, "en-US");
+assert.match(discover("My dog crates are 36 x 24 inches", ["I need an SUV for two dogs"])!.answer, /passenger seats/);
+assert.equal(discover("Find me a sedan under $20,000", [spanishPets]), null);
+assert.equal(discover("I don't need space for dogs", [spanishPets]), null);
+assert.equal(discover("Ahora prefiero seguir en español.", [spanishPets, "Start over. I want a sedan."]), null);
+assert.equal(discover("I carry tools on weekdays and two kids on weekends. My absolute max is $28,000.")?.salesSpec.maxPrice?.value, 28000);
+assert.match(discover("My max is $22,000 and six seats are non-negotiable.")!.answer, /6 seats.*22,000/);
+console.log("PASS_TORQUE_02G_DISCOVERY_AND_IDENTITY");
+assert.equal(discover("¿Esta camioneta tiene asientos calefactables?")?.responseLanguage, "es-MX");
+assert.equal(discover("¿Esta camioneta tiene asientos calefactables? VIN 1HGCM82633A123456"), null);
+assert.match(discover("36 x 24 inches", ["I need an SUV for two dogs"])!.answer, /passenger seats/);
